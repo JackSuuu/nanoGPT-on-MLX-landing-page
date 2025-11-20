@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nanoGPT-on-MLX | Liquid Chrome</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    
+    <!-- Fonts: Inter for UI, Dela Gothic One for the big bold look -->
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@300;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --acid-yellow: #E2FF00;
+            --acid-pink: #FF0099;
+            --deep-blue: #0500FF;
+            --void-black: #050505;
+        }
+
+        body {
+            background-color: var(--void-black);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* UI Typography (Small & Sharp) */
+        .ui-text {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 500;
+        }
+
+        /* Liquid Typography Effect */
+        .liquid-title-container {
+            filter: blur(2px) contrast(10); /* The Gooey Effect */
+            mix-blend-mode: lighten;
+        }
+        
+        .liquid-title {
+            font-family: 'Dela Gothic One', cursive;
+            color: white;
+            line-height: 0.85;
+            /* Simulating the chrome reflection with gradient text */
+            background: linear-gradient(180deg, #fff 0%, #ccc 40%, #666 60%, #fff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Floating Layout Elements */
+        .corner-nav {
+            position: fixed;
+            padding: 2rem;
+            z-index: 50;
+            mix-blend-mode: difference; /* Ensures visibility on bright/dark backgrounds */
+        }
+        .top-left { top: 0; left: 0; }
+        .top-right { top: 0; right: 0; text-align: right; }
+        .bottom-left { bottom: 0; left: 0; }
+        .bottom-right { bottom: 0; right: 0; text-align: right; }
+
+        /* Glass Card */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+        }
+
+        /* Code Block Styling */
+        .code-block {
+            font-family: 'Inter', monospace;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #333;
+            color: #aaa;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        .code-block:hover {
+            border-color: var(--acid-yellow);
+            color: white;
+            box-shadow: 0 0 30px rgba(226, 255, 0, 0.1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: -1;
+        }
+
+        /* Gradient Orb for background depth */
+        .ambient-glow {
+            position: fixed;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 50% 50%, rgba(5, 0, 255, 0.4) 0%, transparent 70%);
+            z-index: -2;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Elements -->
+    <div id="canvas-container"></div>
+    <div class="ambient-glow"></div>
+
+    <!-- Fixed "Editorial" Navigation (Corners) -->
+    <div class="corner-nav top-left">
+        <div class="ui-text">nanoGPT :: MLX</div>
+        <div class="text-xs opacity-60 mt-1">Apple Silicon Native</div>
+    </div>
+    
+    <div class="corner-nav top-right flex gap-6">
+        <a href="#install" class="ui-text hover:text-[var(--acid-yellow)] transition-colors">Install</a>
+        <a href="#usage" class="ui-text hover:text-[var(--acid-yellow)] transition-colors">Docs</a>
+        <a href="https://github.com/JackSuuu/nanoGPT-on-MLX" class="ui-text hover:text-[var(--acid-yellow)] transition-colors">GitHub ↗</a>
+    </div>
+
+    <div class="corner-nav bottom-left">
+        <div class="ui-text">v1.0.0 / 53M Params</div>
+    </div>
+
+    <div class="corner-nav bottom-right">
+        <div class="ui-text">Scroll for Data ↓</div>
+    </div>
+
+    <!-- Content Sections -->
+    <main>
+        <!-- Section 1: Hero / Liquid Title -->
+        <section class="h-screen w-full flex flex-col justify-center items-center relative">
+            <!-- Big liquid text container -->
+            <div class="liquid-title-container text-center select-none cursor-default mix-blend-overlay">
+                <h1 class="liquid-title text-[12vw] md:text-[15vw] tracking-tighter">nanoGPT</h1>
+                <h1 class="liquid-title text-[12vw] md:text-[15vw] tracking-tighter mt-[-2vw] text-[var(--acid-yellow)]">on MLX</h1>
+            </div>
+            
+            <div class="absolute bottom-32 text-center max-w-md mx-auto px-4 opacity-0 fade-in-hero">
+                <p class="text-lg font-light leading-relaxed text-white/80">
+                    A high-performance LLM implementation optimized for Apple Silicon. 
+                    Train 53M parameters locally. No CUDA required.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 2: Features (Floating Cards) -->
+        <section id="install" class="min-h-screen w-full py-32 px-6 relative z-10">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                
+                <!-- Sticky Left Column -->
+                <div class="sticky top-32 mb-20 md:mb-0">
+                    <h2 class="font-['Dela_Gothic_One'] text-6xl md:text-8xl mb-8 leading-none">
+                        LIQUID<br>SPEED
+                    </h2>
+                    <p class="text-xl text-white/60 max-w-sm leading-relaxed">
+                        Utilizing unified memory architecture to deliver training speeds previously impossible on consumer laptops.
+                    </p>
+                    
+                    <div class="mt-12 space-y-2 font-mono text-sm">
+                        <div class="flex items-center gap-4 py-4 border-b border-white/10">
+                            <span class="text-[var(--acid-yellow)]">●</span>
+                            <span>M2 Pro / Max Optimized</span>
+                        </div>
+                        <div class="flex items-center gap-4 py-4 border-b border-white/10">
+                            <span class="text-[var(--acid-pink)]">●</span>
+                            <span>27,000 Tokens / Sec</span>
+                        </div>
+                        <div class="flex items-center gap-4 py-4 border-b border-white/10">
+                            <span class="text-[var(--deep-blue)]">●</span>
+                            <span>Distillation Support</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Terminal / Installation -->
+                <div class="space-y-6 pt-12 md:pt-0">
+                    <div class="glass-panel p-8 transform transition-all hover:scale-[1.02]">
+                        <div class="flex justify-between items-center mb-6">
+                            <span class="ui-text text-[var(--acid-yellow)]">01 // Initialize</span>
+                            <div class="flex gap-2">
+                                <div class="w-2 h-2 rounded-full bg-white/20"></div>
+                                <div class="w-2 h-2 rounded-full bg-white/20"></div>
+                            </div>
+                        </div>
+                        <div class="code-block p-6 rounded-xl overflow-x-auto">
+                            <code>git clone https://github.com/JackSuuu/nanoGPT-on-MLX</code>
+                        </div>
+                        <div class="code-block p-6 rounded-xl mt-4 overflow-x-auto">
+                            <code>pip install -r requirements.txt</code>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel p-8 transform transition-all hover:scale-[1.02]">
+                        <div class="flex justify-between items-center mb-6">
+                            <span class="ui-text text-[var(--acid-pink)]">02 // Training Loop</span>
+                        </div>
+                        <p class="text-white/60 mb-4 text-sm">Start fresh or resume from a checkpoint. The system automatically utilizes Apple's Metal Performance Shaders.</p>
+                        <div class="code-block p-6 rounded-xl overflow-x-auto">
+                            <code class="block mb-2 text-white/50"># Standard Training</code>
+                            <code>python -m src.train</code>
+                            <code class="block mt-4 mb-2 text-white/50"># Resume Training</code>
+                            <code>python -m src.train --resume checkpoints/latest.npz</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Gallery / Showcase -->
+        <section id="usage" class="min-h-screen w-full py-32 px-6 relative">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row justify-between items-end mb-20 border-b border-white/10 pb-8">
+                    <h2 class="font-['Dela_Gothic_One'] text-5xl md:text-7xl">
+                        GENERATION<br>
+                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-[var(--acid-pink)] to-[var(--deep-blue)]">PROTOCOL</span>
+                    </h2>
+                    <span class="ui-text mb-2 md:mb-4">Output Samples</span>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
+                    <!-- Card 1 -->
+                    <div class="glass-panel p-8 h-96 flex flex-col justify-between group relative overflow-hidden">
+                        <div class="absolute inset-0 bg-gradient-to-br from-[var(--deep-blue)] to-transparent opacity-0 group-hover:opacity-20 transition-opacity duration-500"></div>
+                        <div>
+                            <h3 class="text-2xl font-bold mb-2">Interactive</h3>
+                            <p class="text-white/60 text-sm">Real-time text generation with direct user prompting.</p>
+                        </div>
+                        <div class="code-block p-4 text-xs">
+                            $ python -m src.generate --interactive
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="glass-panel p-8 h-96 flex flex-col justify-between group relative overflow-hidden lg:mt-16">
+                        <div class="absolute inset-0 bg-gradient-to-br from-[var(--acid-pink)] to-transparent opacity-0 group-hover:opacity-20 transition-opacity duration-500"></div>
+                        <div>
+                            <h3 class="text-2xl font-bold mb-2">Distillation</h3>
+                            <p class="text-white/60 text-sm">Teacher-student learning pipeline using Groq API.</p>
+                        </div>
+                        <div class="code-block p-4 text-xs">
+                            $ python -m src.distill --resume ckpt.npz
+                        </div>
+                    </div>
+
+                    <!-- Card 3 -->
+                    <div class="glass-panel p-8 h-96 flex flex-col justify-between group relative overflow-hidden lg:mt-32">
+                        <div class="absolute inset-0 bg-gradient-to-br from-[var(--acid-yellow)] to-transparent opacity-0 group-hover:opacity-20 transition-opacity duration-500"></div>
+                        <div>
+                            <h3 class="text-2xl font-bold mb-2">Evaluation</h3>
+                            <p class="text-white/60 text-sm">Benchmarks for throughput, perplexity and memory.</p>
+                        </div>
+                        <div class="code-block p-4 text-xs">
+                            $ python -m eval.throughput
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="py-20 border-t border-white/10 text-center">
+            <h2 class="liquid-title text-[10vw] mix-blend-overlay opacity-50">JACKSUUU</h2>
+            <div class="mt-8 flex justify-center gap-8">
+                <a href="#" class="ui-text">GitHub</a>
+                <a href="#" class="ui-text">Twitter</a>
+                <a href="#" class="ui-text">Discord</a>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Shader Code for Liquid Effect -->
+    <script id="vertexShader" type="x-shader/x-vertex">
+        varying vec2 vUv;
+        varying float vDisplacement;
+        
+        uniform float uTime;
+        
+        // Perlin Noise function (simplified)
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+        vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+        float snoise(vec3 v) {
+            const vec2  C = vec2(1.0/6.0, 1.0/3.0) ;
+            const vec4  D = vec4(0.0, 0.5, 1.0, 2.0);
+            vec3 i  = floor(v + dot(v, C.yyy) );
+            vec3 x0 = v - i + dot(i, C.xxx) ;
+            vec3 g = step(x0.yzx, x0.xyz);
+            vec3 l = 1.0 - g;
+            vec3 i1 = min( g.xyz, l.zxy );
+            vec3 i2 = max( g.xyz, l.zxy );
+            vec3 x1 = x0 - i1 + C.xxx;
+            vec3 x2 = x0 - i2 + C.yyy;
+            vec3 x3 = x0 - D.yyy;
+            i = mod289(i);
+            vec4 p = permute( permute( permute( 
+                        i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+                    + i.y + vec4(0.0, i1.y, i2.y, 1.0 )) 
+                    + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+            float n_ = 0.142857142857;
+            vec3  ns = n_ * D.wyz - D.xzx;
+            vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+            vec4 x_ = floor(j * ns.z);
+            vec4 y_ = floor(j - 7.0 * x_ );
+            vec4 x = x_ *ns.x + ns.yyyy;
+            vec4 y = y_ *ns.x + ns.yyyy;
+            vec4 h = 1.0 - abs(x) - abs(y);
+            vec4 b0 = vec4( x.xy, y.xy );
+            vec4 b1 = vec4( x.zw, y.zw );
+            vec4 s0 = floor(b0)*2.0 + 1.0;
+            vec4 s1 = floor(b1)*2.0 + 1.0;
+            vec4 sh = -step(h, vec4(0.0));
+            vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+            vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+            vec3 p0 = vec3(a0.xy,h.x);
+            vec3 p1 = vec3(a0.zw,h.y);
+            vec3 p2 = vec3(a1.xy,h.z);
+            vec3 p3 = vec3(a1.zw,h.w);
+            vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+            p0 *= norm.x;
+            p1 *= norm.y;
+            p2 *= norm.z;
+            p3 *= norm.w;
+            vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+            m = m * m;
+            return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), 
+                                        dot(p2,x2), dot(p3,x3) ) );
+        }
+
+        void main() {
+            vUv = uv;
+            // Create liquid displacement
+            float noise = snoise(position * 0.5 + uTime * 0.5);
+            vDisplacement = noise;
+            
+            vec3 newPos = position + normal * noise * 1.5; // Distort vertices along normal
+            
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(newPos, 1.0);
+        }
+    </script>
+
+    <script id="fragmentShader" type="x-shader/x-fragment">
+        varying vec2 vUv;
+        varying float vDisplacement;
+        uniform float uTime;
+
+        void main() {
+            // Create iridescent colors based on displacement
+            vec3 color1 = vec3(0.02, 0.0, 1.0); // Deep Blue
+            vec3 color2 = vec3(1.0, 0.0, 0.6); // Neon Pink
+            vec3 color3 = vec3(0.89, 1.0, 0.0); // Acid Yellow
+
+            // Mix colors based on noise/displacement
+            float mix1 = smoothstep(-1.0, 0.2, vDisplacement);
+            float mix2 = smoothstep(0.0, 1.0, vDisplacement);
+            
+            vec3 finalColor = mix(color1, color2, mix1);
+            finalColor = mix(finalColor, color3, mix2);
+
+            // Add a shiny specular highlight simulation
+            float specular = pow(max(0.0, dot(vec3(0.0, 0.0, 1.0), normalize(vec3(vDisplacement)))), 20.0);
+            
+            gl_FragColor = vec4(finalColor + specular * 0.5, 1.0);
+        }
+    </script>
+
+    <script>
+        // --- 1. Three.js Liquid Blob ---
+        const initThreeJS = () => {
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 5;
+
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Geometry: High segment sphere for smooth distortion
+            const geometry = new THREE.SphereGeometry(2, 128, 128);
+
+            // Shader Material
+            const material = new THREE.ShaderMaterial({
+                vertexShader: document.getElementById('vertexShader').textContent,
+                fragmentShader: document.getElementById('fragmentShader').textContent,
+                uniforms: {
+                    uTime: { value: 0.0 }
+                },
+                wireframe: false
+            });
+
+            const liquidBlob = new THREE.Mesh(geometry, material);
+            scene.add(liquidBlob);
+
+            // Animation Loop
+            const clock = new THREE.Clock();
+            
+            const animate = () => {
+                requestAnimationFrame(animate);
+                const elapsedTime = clock.getElapsedTime();
+                
+                // Update shader time uniform
+                liquidBlob.material.uniforms.uTime.value = elapsedTime;
+                
+                // Slow rotation
+                liquidBlob.rotation.y = elapsedTime * 0.1;
+                liquidBlob.rotation.z = elapsedTime * 0.05;
+
+                renderer.render(scene, camera);
+            };
+
+            animate();
+
+            // Scroll Interaction (Move blob based on scroll)
+            window.addEventListener('scroll', () => {
+                const scrollY = window.scrollY;
+                liquidBlob.position.y = scrollY * 0.002; // Move blob up/down
+                liquidBlob.position.x = Math.sin(scrollY * 0.001) * 1.5; // Oscillate horizontally
+            });
+
+            // Resize Handler
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        // --- 2. GSAP Animations ---
+        const initGSAP = () => {
+            gsap.registerPlugin(ScrollTrigger);
+
+            // Fade in Hero Text
+            gsap.to(".fade-in-hero", { 
+                opacity: 1, 
+                y: -20, 
+                duration: 1.5, 
+                delay: 0.5, 
+                ease: "power2.out" 
+            });
+
+            // Parallax for Glass Panels
+            gsap.utils.toArray('.glass-panel').forEach((panel, i) => {
+                gsap.from(panel, {
+                    scrollTrigger: {
+                        trigger: panel,
+                        start: "top 90%",
+                        toggleActions: "play none none reverse"
+                    },
+                    y: 100,
+                    opacity: 0,
+                    duration: 0.8,
+                    ease: "power2.out"
+                });
+            });
+            
+            // Liquid Title movement on mouse move
+            const title = document.querySelector('.liquid-title-container');
+            document.addEventListener('mousemove', (e) => {
+                const x = (e.clientX / window.innerWidth - 0.5) * 20;
+                const y = (e.clientY / window.innerHeight - 0.5) * 20;
+                gsap.to(title, {
+                    x: x,
+                    y: y,
+                    duration: 1,
+                    ease: "power2.out"
+                });
+            });
+        };
+
+        window.onload = () => {
+            initThreeJS();
+            initGSAP();
+        };
+    </script>
+</body>
+</html>
